@@ -1,0 +1,13 @@
+.git
+.git/**
+**/.git
+node_modules
+**/node_modules
+build
+**/build
+.env
+.env.*
+**/.env
+**/.env.*
+**/service-account*.json
+**/*firebase-adminsdk*.json

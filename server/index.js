@@ -4,10 +4,10 @@ const admin = require('firebase-admin')
 const { getAuth } = require('firebase-admin/auth')
 const { getFirestore } = require('firebase-admin/firestore')
 const { v2: cloudinary } = require('cloudinary')
+const path = require('node:path')
 const { createApp } = require('./app')
 
 const requiredEnvironment = [
-  'CLIENT_ORIGIN',
   'ADMIN_EMAIL',
   'FIREBASE_PROJECT_ID',
   'FIREBASE_CLIENT_EMAIL',
@@ -42,7 +42,7 @@ cloudinary.config({
 })
 
 const app = createApp({
-  clientOrigin: process.env.CLIENT_ORIGIN,
+  clientOrigin: process.env.CLIENT_ORIGIN || undefined,
   adminEmail: process.env.ADMIN_EMAIL,
   cloudName: process.env.CLOUDINARY_CLOUD_NAME,
   apiKey: process.env.CLOUDINARY_API_KEY,
@@ -60,6 +60,7 @@ const app = createApp({
     }
     return result
   },
+  staticDirectory: path.resolve(__dirname, '../build'),
   signUploadParams: (params) => cloudinary.utils.api_sign_request(
     params,
     process.env.CLOUDINARY_API_SECRET
@@ -67,7 +68,7 @@ const app = createApp({
 })
 
 const port = Number(process.env.PORT || 5000)
-const host = process.env.HOST || '127.0.0.1'
+const host = process.env.HOST || '0.0.0.0'
 app.listen(port, host, () => {
   console.log(`Portfolio API listening on http://${host}:${port}`)
 })

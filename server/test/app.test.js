@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const { after, before, beforeEach, test } = require('node:test')
 const { once } = require('node:events')
+const path = require('node:path')
 const { createApp } = require('../app')
 
 let server
@@ -65,6 +66,7 @@ const app = createApp({
     if (failAssetDeletion) throw new Error('Cloudinary delete failed')
     return { result: 'ok' }
   },
+  staticDirectory: path.resolve(__dirname, '../../public'),
 })
 
 before(async () => {
@@ -90,6 +92,20 @@ const request = (method, path, token, body) => fetch(`${apiUrl}${path}`, {
     Connection: 'close',
   },
   ...(body ? { body: JSON.stringify(body) } : {}),
+})
+
+test('serves a health check and React routes without swallowing unknown API paths', async () => {
+  const healthResponse = await request('GET', '/health')
+  assert.equal(healthResponse.status, 200)
+  assert.deepEqual(await healthResponse.json(), { status: 'ok' })
+
+  const routeResponse = await request('GET', '/dashboard')
+  assert.equal(routeResponse.status, 200)
+  assert.match(await routeResponse.text(), /<!doctype html>/i)
+
+  const missingApiResponse = await request('GET', '/api/not-a-route')
+  assert.equal(missingApiResponse.status, 404)
+  assert.deepEqual(await missingApiResponse.json(), { error: 'API route not found.' })
 })
 
 test('requires a Firebase ID token for upload signatures', async () => {

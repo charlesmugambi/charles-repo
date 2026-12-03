@@ -1,6 +1,9 @@
 import { auth } from './firebase'
 
-const apiBaseUrl = (process.env.REACT_APP_API_URL || 'http://localhost:5000').replace(/\/+$/, '')
+const configuredApiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5000'
+const apiBaseUrl = configuredApiUrl === 'same-origin'
+  ? ''
+  : configuredApiUrl.replace(/\/+$/, '')
 
 const readJson = async (response, fallbackMessage) => {
   const result = await response.json().catch(() => ({}))

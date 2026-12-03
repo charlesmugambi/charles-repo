@@ -1,5 +1,6 @@
 const cors = require('cors')
 const express = require('express')
+const path = require('node:path')
 
 const UPLOAD_FOLDER = 'portfolio'
 const PROJECT_TEXT_FIELDS = [
@@ -62,16 +63,21 @@ const createApp = ({
   updateProject,
   deleteProject,
   deleteCloudinaryImage,
+  staticDirectory,
 }) => {
   const app = express()
   app.disable('x-powered-by')
   app.use(express.json({ limit: '32kb' }))
-  app.use(cors({
-    origin: clientOrigin,
-    methods: ['POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Authorization', 'Content-Type'],
-    optionsSuccessStatus: 204,
-  }))
+  if (clientOrigin) {
+    app.use(cors({
+      origin: clientOrigin,
+      methods: ['POST', 'PATCH', 'DELETE'],
+      allowedHeaders: ['Authorization', 'Content-Type'],
+      optionsSuccessStatus: 204,
+    }))
+  }
+
+  app.get('/health', (request, response) => response.json({ status: 'ok' }))
 
   const authorizeAdmin = async (request, response) => {
     const authorization = request.get('authorization') || ''
@@ -298,6 +304,21 @@ const createApp = ({
 
     return response.json({ deleted: true })
   })
+
+  if (staticDirectory) {
+    app.use(express.static(staticDirectory))
+    app.use((request, response, next) => {
+      if (request.method !== 'GET') return next()
+      if (request.path === '/api' || request.path.startsWith('/api/')) {
+        return response.status(404).json({ error: 'API route not found.' })
+      }
+      if (path.extname(request.path)) return next()
+
+      return response.sendFile(path.join(staticDirectory, 'index.html'), (error) => {
+        if (error) next(error)
+      })
+    })
+  }
 
   return app
 }

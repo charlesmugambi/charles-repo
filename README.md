@@ -24,6 +24,33 @@ Use Node.js 22 or newer on the VPS. Copy the `server` folder to the VPS, install
 
 The contact form uses EmailJS. Add `REACT_APP_EMAILJS_SERVICE_ID`, `REACT_APP_EMAILJS_TEMPLATE_ID`, and `REACT_APP_EMAILJS_PUBLIC_KEY` to the root `.env.local`. In the EmailJS template, set **To Email** to the inbox that should receive messages, map the `name`, `email`, `subject`, and `message` fields, and set **Reply-To** to `{{email}}`. The current contact page displays `charlesmugambi100@gmail.com` as its email address. The template's recipient is configured in EmailJS; it is not accepted from the visitor's form. Restart React after changing environment values. The public key is intended for browser use; do not put an EmailJS private key, Firebase service-account key, or Cloudinary secret in React.
 
+### Single-container Docker and Render deployment
+
+The root `Dockerfile` builds React and runs Express in one container. Express serves the generated `build` directory, keeps `/api/*` routes on the API, supports React client-side routes, and exposes `/health` for Render health checks. Production React requests use the same-origin `/api` path. Firestore stores projects and skills; Cloudinary stores project images, so the app does not depend on container-local persistent files.
+
+For a local Docker run, provide the public React Firebase configuration and EmailJS identifiers as Docker build arguments, then provide the server credentials only at container runtime:
+
+```powershell
+docker build -t charles-portfolio `
+  --build-arg REACT_APP_FIREBASE_API_KEY=your-web-api-key `
+  --build-arg REACT_APP_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com `
+  --build-arg REACT_APP_FIREBASE_PROJECT_ID=micheni-portfolio-v1 `
+  --build-arg REACT_APP_FIREBASE_MESSAGING_SENDER_ID=your-sender-id `
+  --build-arg REACT_APP_FIREBASE_APP_ID=your-web-app-id `
+  --build-arg REACT_APP_FIREBASE_MEASUREMENT_ID=your-measurement-id `
+  --build-arg REACT_APP_EMAILJS_SERVICE_ID=your-service-id `
+  --build-arg REACT_APP_EMAILJS_TEMPLATE_ID=your-template-id `
+  --build-arg REACT_APP_EMAILJS_PUBLIC_KEY=your-public-key .
+
+docker run --rm -p 5000:5000 --env-file server/.env -e HOST=0.0.0.0 -e PORT=5000 charles-portfolio
+```
+
+The build arguments above are public web configuration values only. Never pass `FIREBASE_PRIVATE_KEY` or `CLOUDINARY_API_SECRET` as build arguments. `.dockerignore` excludes `.env` files, service-account JSON files, dependency directories, and existing build output from the Docker context.
+
+The root `render.yaml` defines one free Docker web service and a `/health` check. To deploy it, connect this Git repository in Render and create the Blueprint. Render prompts for values marked `sync: false`; enter the React Firebase web config, EmailJS public settings, Firebase Admin credentials, and Cloudinary settings in the Render environment. The Admin private key and Cloudinary API secret are used only when Express starts. Render injects `PORT`; the service binds to `0.0.0.0` and that port. The Dockerfile uses only public React configuration during the build, never the server secrets.
+
+After the first deploy, add the assigned `*.onrender.com` hostname (without `https://`) to Firebase Console > Authentication > Settings > Authorized domains. Production uses same-origin requests, so a separate `CLIENT_ORIGIN` value is not needed. Local development continues to use `CLIENT_ORIGIN=http://localhost:3000` for the two-server setup.
+
 ## Available Scripts
 
 In the project directory, you can run:
