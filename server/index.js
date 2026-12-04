@@ -23,7 +23,10 @@ if (missingEnvironment.length) {
   process.exit(1)
 }
 
-const firebasePrivateKey = process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
+const firebasePrivateKey = process.env.FIREBASE_PRIVATE_KEY
+  .trim()
+  .replace(/^(["'])([\s\S]*)\1$/, '$2')
+  .replace(/\\n/g, '\n')
 admin.initializeApp({
   credential: admin.credential.cert({
     projectId: process.env.FIREBASE_PROJECT_ID,
