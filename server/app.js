@@ -77,7 +77,9 @@ const createApp = ({
     }))
   }
 
-  app.get('/health', (request, response) => response.json({ status: 'ok' }))
+  const healthCheck = (request, response) => response.json({ status: 'ok' })
+  app.get('/health', healthCheck)
+  app.get('/api/health', healthCheck)
 
   const authorizeAdmin = async (request, response) => {
     const authorization = request.get('authorization') || ''
@@ -305,13 +307,14 @@ const createApp = ({
     return response.json({ deleted: true })
   })
 
+  app.use('/api', (request, response) => (
+    response.status(404).json({ error: 'API route not found.' })
+  ))
+
   if (staticDirectory) {
     app.use(express.static(staticDirectory))
     app.use((request, response, next) => {
       if (request.method !== 'GET') return next()
-      if (request.path === '/api' || request.path.startsWith('/api/')) {
-        return response.status(404).json({ error: 'API route not found.' })
-      }
       if (path.extname(request.path)) return next()
 
       return response.sendFile(path.join(staticDirectory, 'index.html'), (error) => {

@@ -1,6 +1,9 @@
 import { auth } from './firebase'
 
-const configuredApiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5000'
+const defaultApiUrl = process.env.NODE_ENV === 'production'
+  ? 'same-origin'
+  : 'http://localhost:5000'
+const configuredApiUrl = process.env.REACT_APP_API_URL || defaultApiUrl
 const apiBaseUrl = configuredApiUrl === 'same-origin'
   ? ''
   : configuredApiUrl.replace(/\/+$/, '')

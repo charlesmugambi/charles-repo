@@ -4,6 +4,7 @@ const admin = require('firebase-admin')
 const { getAuth } = require('firebase-admin/auth')
 const { getFirestore } = require('firebase-admin/firestore')
 const { v2: cloudinary } = require('cloudinary')
+const fs = require('node:fs')
 const path = require('node:path')
 const { createApp } = require('./app')
 
@@ -36,6 +37,7 @@ admin.initializeApp({
   projectId: process.env.FIREBASE_PROJECT_ID,
 })
 const firestore = getFirestore()
+const staticDirectory = path.resolve(__dirname, '../build')
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -63,7 +65,9 @@ const app = createApp({
     }
     return result
   },
-  staticDirectory: path.resolve(__dirname, '../build'),
+  staticDirectory: fs.existsSync(path.join(staticDirectory, 'index.html'))
+    ? staticDirectory
+    : undefined,
   signUploadParams: (params) => cloudinary.utils.api_sign_request(
     params,
     process.env.CLOUDINARY_API_SECRET
