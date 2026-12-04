@@ -1,4 +1,4 @@
-FROM node:22-alpine AS react-build
+FROM node:24-alpine AS react-build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -6,6 +6,7 @@ RUN npm ci
 
 COPY public ./public
 COPY src ./src
+# These React Firebase and EmailJS values are public client configuration, not server secrets.
 ARG REACT_APP_FIREBASE_API_KEY
 ARG REACT_APP_FIREBASE_AUTH_DOMAIN
 ARG REACT_APP_FIREBASE_PROJECT_ID
@@ -27,7 +28,7 @@ ENV REACT_APP_API_URL=same-origin \
     REACT_APP_EMAILJS_PUBLIC_KEY=${REACT_APP_EMAILJS_PUBLIC_KEY}
 RUN npm run build
 
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 
 ENV NODE_ENV=production
 WORKDIR /app/server
