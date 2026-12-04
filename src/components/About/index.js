@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import {
   faGitAlt,
   faJava,
-  faJsSquare,
   faNodeJs,
   faPython,
   faReact,
