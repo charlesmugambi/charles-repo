@@ -37,7 +37,7 @@ const requestPortfolioApi = async (path, { method = 'GET', body } = {}) => {
     throw new Error('Sign in with the portfolio admin account before managing projects.')
   }
 
-  const idToken = await user.getIdToken()
+  const idToken = await user.getIdToken(true)
   const headers = { Authorization: `Bearer ${idToken}` }
   const request = { method, headers }
   if (body !== undefined) {
