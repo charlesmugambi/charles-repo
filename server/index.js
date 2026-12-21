@@ -10,34 +10,57 @@ const { createApp } = require('./app')
 const { createProjectStore } = require('./projects/store')
 const { createImageStore } = require('./images/store')
 
-const requiredEnvironment = [
-  'ADMIN_EMAIL',
+const hasServiceAccountJson = Boolean(process.env.FIREBASE_SERVICE_ACCOUNT?.trim())
+const hasSplitFirebaseVars = [
   'FIREBASE_PROJECT_ID',
   'FIREBASE_CLIENT_EMAIL',
   'FIREBASE_PRIVATE_KEY',
+].every((name) => process.env[name]?.trim())
+
+const requiredEnvironment = [
+  'ADMIN_EMAIL',
   'CLOUDINARY_CLOUD_NAME',
   'CLOUDINARY_API_KEY',
   'CLOUDINARY_API_SECRET',
 ]
+
 const missingEnvironment = requiredEnvironment.filter((name) => !process.env[name]?.trim())
+
+if (!hasServiceAccountJson && !hasSplitFirebaseVars) {
+  missingEnvironment.push(
+    'FIREBASE_SERVICE_ACCOUNT (or FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY)'
+  )
+}
 
 if (missingEnvironment.length) {
   console.error(`Missing server environment values: ${missingEnvironment.join(', ')}`)
   process.exit(1)
 }
 
-const firebasePrivateKey = process.env.FIREBASE_PRIVATE_KEY
-  .trim()
-  .replace(/^(["'])([\s\S]*)\1$/, '$2')
-  .replace(/\\n/g, '\n')
+let serviceAccount
+if (hasServiceAccountJson) {
+  try {
+    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+  } catch (error) {
+    console.error('FIREBASE_SERVICE_ACCOUNT is not valid JSON:', error.message)
+    process.exit(1)
+  }
+} else {
+  serviceAccount = {
+    project_id: process.env.FIREBASE_PROJECT_ID,
+    client_email: process.env.FIREBASE_CLIENT_EMAIL,
+    private_key: process.env.FIREBASE_PRIVATE_KEY
+      .trim()
+      .replace(/^(["'])([\s\S]*)\1$/, '$2')
+      .replace(/\\n/g, '\n'),
+  }
+}
+
 admin.initializeApp({
-  credential: admin.credential.cert({
-    projectId: process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey: firebasePrivateKey,
-  }),
-  projectId: process.env.FIREBASE_PROJECT_ID,
+  credential: admin.credential.cert(serviceAccount),
+  projectId: serviceAccount.project_id,
 })
+
 const firestore = getFirestore()
 const staticDirectory = path.resolve(__dirname, '../build')
 
