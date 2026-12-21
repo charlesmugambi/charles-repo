@@ -35,7 +35,10 @@ WORKDIR /app/server
 
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev
-COPY server/app.js server/index.js ./
+COPY server/app.js server/index.js server/routes.js ./
+COPY server/projects ./projects
+COPY server/site ./site
+COPY server/images ./images
 COPY --from=react-build /app/build /app/build
 
 EXPOSE 10000

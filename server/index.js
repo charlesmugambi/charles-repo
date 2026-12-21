@@ -7,6 +7,8 @@ const { v2: cloudinary } = require('cloudinary')
 const fs = require('node:fs')
 const path = require('node:path')
 const { createApp } = require('./app')
+const { createProjectStore } = require('./projects/store')
+const { createImageStore } = require('./images/store')
 
 const requiredEnvironment = [
   'ADMIN_EMAIL',
@@ -52,19 +54,8 @@ const app = createApp({
   cloudName: process.env.CLOUDINARY_CLOUD_NAME,
   apiKey: process.env.CLOUDINARY_API_KEY,
   verifyIdToken: (idToken) => getAuth().verifyIdToken(idToken, true),
-  getProject: async (id) => {
-    const snapshot = await firestore.collection('portfolio').doc(id).get()
-    return snapshot.exists ? { id: snapshot.id, ...snapshot.data() } : null
-  },
-  updateProject: (id, fields) => firestore.collection('portfolio').doc(id).update(fields),
-  deleteProject: (id) => firestore.collection('portfolio').doc(id).delete(),
-  deleteCloudinaryImage: async (publicId) => {
-    const result = await cloudinary.uploader.destroy(publicId, { resource_type: 'image' })
-    if (!['ok', 'not found'].includes(result.result)) {
-      throw new Error('Cloudinary did not confirm asset deletion.')
-    }
-    return result
-  },
+  ...createProjectStore(firestore),
+  ...createImageStore(cloudinary),
   staticDirectory: fs.existsSync(path.join(staticDirectory, 'index.html'))
     ? staticDirectory
     : undefined,

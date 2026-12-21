@@ -1,17 +1,10 @@
 const cors = require('cors')
 const express = require('express')
-const path = require('node:path')
+const { readProjectTextFields } = require('./projects/textFields')
+const { registerHealthRoutes, registerSiteRoutes } = require('./site/routes')
+const { API_PREFIX, registerRoute } = require('./routes')
 
 const UPLOAD_FOLDER = 'portfolio'
-const PROJECT_TEXT_FIELDS = [
-  'name',
-  'description',
-  'features',
-  'technologies',
-  'url',
-  'github',
-  'linkedin',
-]
 
 const isPortfolioAdmin = (decodedToken, adminEmail) => (
   decodedToken?.email_verified === true &&
@@ -77,9 +70,7 @@ const createApp = ({
     }))
   }
 
-  const healthCheck = (request, response) => response.json({ status: 'ok' })
-  app.get('/health', healthCheck)
-  app.get('/api/health', healthCheck)
+  registerHealthRoutes(app)
 
   const authorizeAdmin = async (request, response) => {
     const authorization = request.get('authorization') || ''
@@ -93,6 +84,7 @@ const createApp = ({
     try {
       decodedToken = await verifyIdToken(tokenMatch[1])
     } catch (error) {
+      console.error('verifyIdToken error:', error.code, error.message);
       response.status(401).json({ error: 'Your sign-in session is invalid or expired.' })
       return false
     }
@@ -114,7 +106,7 @@ const createApp = ({
     return id
   }
 
-  app.post('/api/cloudinary-signature', async (request, response) => {
+  registerRoute(app, 'cloudinarySignature', async (request, response) => {
     response.set('Cache-Control', 'no-store')
     if (!(await authorizeAdmin(request, response))) return
 
@@ -135,7 +127,7 @@ const createApp = ({
     }
   })
 
-  app.patch('/api/projects/:id', async (request, response) => {
+  registerRoute(app, 'updateProject', async (request, response) => {
     response.set('Cache-Control', 'no-store')
     if (!(await authorizeAdmin(request, response))) return
 
@@ -151,19 +143,9 @@ const createApp = ({
         return response.status(400).json({ error: 'Project details are required.' })
       }
 
-      const patch = {}
-      for (const field of PROJECT_TEXT_FIELDS) {
-        if (!Object.hasOwn(body, field)) continue
-        if (typeof body[field] !== 'string') {
-          return response.status(400).json({ error: `Project field ${field} must be text.` })
-        }
-        const maxLength = field === 'name' ? 100 : 5000
-        const value = body[field].trim()
-        if (value.length > maxLength) {
-          return response.status(400).json({ error: `Project field ${field} is too long.` })
-        }
-        patch[field] = value
-      }
+      const textFields = readProjectTextFields(body)
+      if (textFields.error) return response.status(400).json({ error: textFields.error })
+      const { patch } = textFields
 
       const includesImage = Object.hasOwn(body, 'image')
       const includesImagePublicId = Object.hasOwn(body, 'imagePublicId')
@@ -253,7 +235,7 @@ const createApp = ({
     }
   })
 
-  app.delete('/api/projects/:id', async (request, response) => {
+  registerRoute(app, 'deleteProject', async (request, response) => {
     response.set('Cache-Control', 'no-store')
     if (!(await authorizeAdmin(request, response))) return
 
@@ -307,21 +289,11 @@ const createApp = ({
     return response.json({ deleted: true })
   })
 
-  app.use('/api', (request, response) => (
+  app.use(API_PREFIX, (request, response) => (
     response.status(404).json({ error: 'API route not found.' })
   ))
 
-  if (staticDirectory) {
-    app.use(express.static(staticDirectory))
-    app.use((request, response, next) => {
-      if (request.method !== 'GET') return next()
-      if (path.extname(request.path)) return next()
-
-      return response.sendFile(path.join(staticDirectory, 'index.html'), (error) => {
-        if (error) next(error)
-      })
-    })
-  }
+  registerSiteRoutes(app, staticDirectory)
 
   return app
 }
