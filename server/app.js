@@ -84,6 +84,7 @@ const createApp = ({
     try {
       decodedToken = await verifyIdToken(tokenMatch[1])
     } catch (error) {
+      console.error('verifyIdToken failed:', error.code, error.message)
       response.status(401).json({ error: 'Your sign-in session is invalid or expired.' })
       return false
     }
